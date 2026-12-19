@@ -2,11 +2,13 @@
 
 namespace Kir\MySQL\Builder;
 
+use Kir\MySQL\Builder\Expr\ConditionExpression;
 use Kir\MySQL\Builder\Expr\OrderBySpecification;
 use Kir\MySQL\Builder\Internal\Types;
 use Kir\MySQL\Builder\Value\OptionalValue;
 
 /**
+ * @phpstan-import-type DBJoinExpressionType from Types
  * @phpstan-import-type DBParameterValueType from Types
  * @phpstan-import-type DBTableNameType from Types
  * @phpstan-import-type DBWhereExpressionType from Types
@@ -74,29 +76,29 @@ interface Select {
 	/**
 	 * @param string $alias
 	 * @param DBTableNameType $table
-	 * @param string|null $expression
+	 * @param DBJoinExpressionType|null $expression
 	 * @param DBParameterValueType ...$args
 	 * @return $this
 	 */
-	public function joinInner(string $alias, $table, ?string $expression = null, ...$args);
+	public function joinInner(string $alias, $table, string|array|ConditionExpression|null $expression = null, ...$args);
 
 	/**
 	 * @param string $alias
 	 * @param DBTableNameType $table
-	 * @param string $expression
+	 * @param DBJoinExpressionType $expression
 	 * @param DBParameterValueType ...$args
 	 * @return $this
 	 */
-	public function joinLeft(string $alias, $table, string $expression, ...$args);
+	public function joinLeft(string $alias, $table, string|array|ConditionExpression $expression, ...$args);
 
 	/**
 	 * @param string $alias
 	 * @param DBTableNameType $table
-	 * @param string $expression
+	 * @param DBJoinExpressionType $expression
 	 * @param DBParameterValueType ...$args
 	 * @return $this
 	 */
-	public function joinRight(string $alias, $table, string $expression, ...$args);
+	public function joinRight(string $alias, $table, string|array|ConditionExpression $expression, ...$args);
 
 	/**
 	 * @param string|Select ...$queries

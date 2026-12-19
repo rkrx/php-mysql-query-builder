@@ -65,7 +65,7 @@ SELECT
 FROM
 	products a
 INNER JOIN
-	product_desciptions b ON a.id = b.id
+	product_descriptions b ON a.id = b.id
 ```
 
 The alias of a field is used as the key in a PHP associative array, and the SQL expression is the value of the array.
@@ -90,12 +90,14 @@ $db->select()
 		'ProductDescription' => 'a.description'
 	])
 	->from('a', 'products')
-	->innerJoin('b', 'product_descriptions', 'a.id = b.id');
+	->joinInner('b', 'product_descriptions', 'a.id = b.id');
 ```
 
-Here’s the enhanced document with additional sections explaining the use of LEFT JOIN, RIGHT JOIN, INNER JOIN, WHERE, HAVING, ORDER BY, LIMIT, OFFSET, and subselects in SQL, along with corresponding examples in PHP Query Builder.
-
 ### JOIN Clauses
+
+The third argument of `joinInner()`, `joinLeft()` and `joinRight()` accepts SQL with arguments, a `DBCondition`, an `AndExpr` or `OrExpr` group, a numeric list of conditions joined by `AND`, or a field-value map. The same forms work in `where()` and in SELECT's `having()`. Use `DBCondition` for each parameterized list entry. Keep outer join conditions in `ON` when unmatched rows must survive.
+
+See the SQL and PHP examples for [SELECT](doc/select.md#condition-lists), [UPDATE](doc/update.md#join-and-where-conditions) and [DELETE](doc/delete.md#join-and-where-conditions).
 
 #### INNER JOIN
 
@@ -176,7 +178,7 @@ PHP Query Builder equivalent:
 $mysql->where('t1.field = ?', 'value');
 ```
 
-The value can be a scalar value (including `null`) and can also be an array of values. The Query Builder will automatically translate value-arrays into an according `IN`-Clause.
+A placeholder accepts a scalar, `null` or an array of values. Supply the operator and parentheses explicitly, as in `where('t1.id IN (?)', [1, 2])`. A numeric array passed as the first argument is a list of conditions.
 
 ### HAVING Clause
 

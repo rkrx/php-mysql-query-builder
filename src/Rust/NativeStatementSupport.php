@@ -107,25 +107,13 @@ trait NativeStatementSupport {
 
 	/**
 	 * @param mixed $expression
-	 * @param array<int, mixed> $arguments
+	 * @param array<int|string, mixed> $arguments
 	 * @return list<string>
 	 */
 	private function buildNativeConditionLines($expression, array $arguments): array {
-		$query = ConditionBuilder::build($this->db(), '', [[$expression, array_values($arguments)]], '__NATIVE__');
-		if($query === '') {
-			return [];
-		}
+		$parts = ConditionBuilder::buildConditionParts($this->db(), $expression, array_values($arguments));
 
-		$prefix = "__NATIVE__\n";
-		if(strncmp($query, $prefix, strlen($prefix)) !== 0) {
-			return [];
-		}
-		$query = rtrim(substr($query, strlen($prefix)), "\n");
-		if($query === '') {
-			return [];
-		}
-
-		return array_map(static fn(string $line): string => preg_replace('{^\t}', '', $line), explode("\n\tAND\n", $query));
+		return array_map(static fn(string $part): string => "({$part})", $parts);
 	}
 
 	/**

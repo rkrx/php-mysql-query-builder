@@ -8,6 +8,7 @@ use Kir\MySQL\Databases\MySQL;
 
 class RustRunnableDelete extends RunnableDelete {
 	use NativeStatementSupport;
+	use NativeJoinBuilder;
 
 	/** @var object */
 	private $native;
@@ -30,29 +31,6 @@ class RustRunnableDelete extends RunnableDelete {
 			[$alias, $table] = [null, $alias];
 		}
 		$this->native->addTable($this->buildNativeTableName($alias, $table), $deleteAlias);
-
-		return $this;
-	}
-
-	public function joinInner(string $alias, $table, ?string $expression = null, ...$args) {
-		return $this->addNativeJoin('INNER', $alias, $table, $expression, $args);
-	}
-
-	public function joinLeft(string $alias, $table, string $expression, ...$args) {
-		return $this->addNativeJoin('LEFT', $alias, $table, $expression, $args);
-	}
-
-	public function joinRight(string $alias, $table, string $expression, ...$args) {
-		return $this->addNativeJoin('RIGHT', $alias, $table, $expression, $args);
-	}
-
-	/**
-	 * @param array<int, mixed> $args
-	 * @return $this
-	 */
-	private function addNativeJoin(string $type, string $alias, $table, ?string $expression, array $args) {
-		$condition = $expression === null ? null : $this->db()->quoteExpression($expression, $args);
-		$this->native->addJoin($type, $this->buildNativeTableName($alias, $table), $condition);
 
 		return $this;
 	}

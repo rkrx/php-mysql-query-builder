@@ -18,7 +18,9 @@ use Stringable;
  * @phpstan-type DBParameterValueType null|scalar|Stringable|DBExpr|Select|DateTimeInterface|array<null|scalar|Stringable>
  *
  * @phpstan-type DBWhereKeyValueExpressionType array<string, DBParameterValueType>
- * @phpstan-type DBWhereExpressionType string|DBWhereKeyValueExpressionType|ConditionExpression|OptionalExpression|object
+ * @phpstan-type DBConditionListType array<int, string|ConditionExpression>
+ * @phpstan-type DBJoinExpressionType string|DBWhereKeyValueExpressionType|DBConditionListType|ConditionExpression
+ * @phpstan-type DBWhereExpressionType DBJoinExpressionType|OptionalExpression|object
  */
 class Types {
 }

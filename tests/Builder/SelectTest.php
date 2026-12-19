@@ -69,6 +69,37 @@ class SelectTest extends DBTestCase {
 		self::assertEquals("SELECT\n\ta\nFROM\n\ttest1 t1\nLEFT JOIN\n\ttest2 t2 ON t2.id=t1.id AND t2.id < 1000\n", $sql);
 	}
 
+	public function testTrackingJoinWithConditionLists(): void {
+		$tracking = [
+			['ireference' => 1, 'carrier' => 'DHL', 'tracking_id' => 'existing'],
+			['ireference' => 2, 'carrier' => 'DHL', 'tracking_id' => 'valid'],
+			['ireference' => 2, 'carrier' => ' ', 'tracking_id' => 'missing carrier'],
+			['ireference' => 2, 'carrier' => 'DHL', 'tracking_id' => ' '],
+		];
+		$rows = $this->getDB()->select()
+			->field('so.order_id')
+			->field('MAX(vtd.tracking_id)')
+			->from('so', [['order_id' => 1], ['order_id' => 2]])
+			->joinLeft('opt', [['id' => 1]], 'opt.id = so.order_id')
+			->joinLeft(
+				'vtd',
+				$tracking,
+				[
+					'opt.id IS NULL',
+					'vtd.ireference = so.order_id',
+					new DBCondition('vtd.carrier REGEXP ?', '\\S'),
+					new DBCondition('vtd.tracking_id REGEXP ?', '\\S'),
+				],
+			)
+			->where(['so.order_id IS NOT NULL', new DBCondition('so.order_id IN (?)', [1, 2])])
+			->groupBy('so.order_id')
+			->having(['COUNT(*) > 0', new DBCondition('COUNT(vtd.tracking_id) <= ?', 1)])
+			->orderBy('so.order_id')
+			->fetchIndexedRows();
+
+		self::assertEquals([[1, null], [2, 'valid']], $rows);
+	}
+
 	public function testRightJoin(): void {
 		$sql = $this->select()
 		->field('a')

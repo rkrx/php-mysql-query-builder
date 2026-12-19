@@ -2,12 +2,14 @@
 
 namespace Kir\MySQL\Builder\Internal;
 
+use InvalidArgumentException;
 use Kir\MySQL\Builder\Expr\ConditionExpression;
 use Kir\MySQL\Builder\Expr\OptionalExpression;
 use Kir\MySQL\Database;
 use Stringable;
 
 /**
+ * @phpstan-import-type DBJoinExpressionType from Types
  * @phpstan-import-type DBParameterValueType from Types
  * @phpstan-import-type DBWhereExpressionType from Types
  */
@@ -40,6 +42,19 @@ final class ConditionBuilder {
 	}
 
 	/**
+	 * @param DBJoinExpressionType $expression
+	 * @param list<DBParameterValueType> $arguments
+	 */
+	public static function buildJoinCondition(Database $db, $expression, array $arguments): string {
+		$condition = self::buildExpression($db, $expression, $arguments);
+		if($condition === null || trim($condition) === '') {
+			throw new InvalidArgumentException('A JOIN condition must contain at least one expression');
+		}
+
+		return $condition;
+	}
+
+	/**
 	 * @param Database $db
 	 * @param DBWhereExpressionType $expression
 	 * @param list<DBParameterValueType> $arguments
@@ -61,9 +76,9 @@ final class ConditionBuilder {
 	 * @param Database $db
 	 * @param DBWhereExpressionType $expression
 	 * @param list<DBParameterValueType> $arguments
-	 * @return string[]
+	 * @return list<string>
 	 */
-	private static function buildConditionParts(Database $db, $expression, array $arguments): array {
+	public static function buildConditionParts(Database $db, $expression, array $arguments): array {
 		if($expression instanceof ConditionExpression) {
 			$condition = $expression->buildCondition($db);
 			return $condition === null ? [] : [$condition];
@@ -79,6 +94,15 @@ final class ConditionBuilder {
 			$expression = (array) $expression;
 		}
 		if(is_array($expression)) {
+			// A field map must never turn a value into raw SQL because it also has numeric keys.
+			if(is_int(array_key_first($expression)) && !array_filter(array_keys($expression), 'is_string')) {
+				if($arguments !== []) {
+					throw new InvalidArgumentException('Bind values inside a condition list with DBCondition');
+				}
+
+				return self::buildConditionList($db, $expression);
+			}
+
 			$parts = [];
 			foreach($expression as $key => $value) {
 				$key = self::formatKey((string) $key);
@@ -94,6 +118,29 @@ final class ConditionBuilder {
 
 		/** @var Stringable|string $expression */
 		return [self::buildCondition((string) $expression, $arguments, $db)];
+	}
+
+	/**
+	 * @param array<mixed> $conditions
+	 * @return list<string>
+	 */
+	private static function buildConditionList(Database $db, array $conditions): array {
+		$parts = [];
+		foreach($conditions as $condition) {
+			if(!is_string($condition) && !$condition instanceof ConditionExpression) {
+				throw new InvalidArgumentException('Condition lists require SQL strings or ConditionExpression objects');
+			}
+			$part = self::buildExpression($db, $condition);
+			if($part === null) {
+				continue;
+			}
+			if(trim($part) === '') {
+				throw new InvalidArgumentException('A condition list entry cannot be blank');
+			}
+			$parts[] = $part;
+		}
+
+		return $parts;
 	}
 
 	/**

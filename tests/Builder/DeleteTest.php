@@ -1,6 +1,8 @@
 <?php
 namespace Kir\MySQL\Builder;
 
+use Kir\MySQL\Builder\Expr\DBCondition;
+use Kir\MySQL\Builder\Expr\OrExpr;
 use Kir\MySQL\Common\DBTestCase;
 
 class DeleteTest extends DBTestCase {
@@ -27,6 +29,27 @@ class DeleteTest extends DBTestCase {
 		->joinInner('t2', 'travis#test2', 't1.id = t2.id')
 		->asString();
 		self::assertEquals("DELETE t1 FROM\n\ttravis_test.test1 t1\nINNER JOIN\n\ttravis_test.test2 t2 ON t1.id = t2.id\n", $sql);
+	}
+
+	public function testDeleteWithJoinListAndGroupedWhere(): void {
+		$db = $this->getDB();
+		$db->dryRun(static function() use ($db): void {
+			$affected = $db->delete()
+				->from('a', 'test1')
+				->joinLeft('b', 'test2', ['a.id = b.id', new DBCondition('b.field1 > ?', 1)])
+				->where(['b.id IS NULL', new OrExpr('a.id = 1', 'a.id = 2')])
+				->run();
+
+			self::assertSame(1, $affected);
+			$remaining = $db->select()
+				->field('id')
+				->from('test1')
+				->where('id <= ?', 3)
+				->orderBy('id')
+				->fetchValues();
+			self::assertEquals([2, 3], $remaining);
+			self::assertEquals(100, $db->query('SELECT COUNT(*) FROM test2')->fetchColumn(0));
+		});
 	}
 
 	public function testWhere(): void {

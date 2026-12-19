@@ -1,6 +1,9 @@
 <?php
 namespace Kir\MySQL\Builder;
 
+use Kir\MySQL\Builder\Expr\AndExpr;
+use Kir\MySQL\Builder\Expr\DBCondition;
+use Kir\MySQL\Builder\Expr\OrExpr;
 use Kir\MySQL\Common\DBTestCase;
 
 class UpdateTest extends DBTestCase {
@@ -76,6 +79,30 @@ class UpdateTest extends DBTestCase {
 		->setAll(['field1' => 1, 'field2' => 2, 'field3' => 3])
 		->asString();
 		self::assertEquals("UPDATE\n\ttest1\nSET\n\t`field1`=1,\n\t`field2`=2,\n\t`field3`=3\n", $sql);
+	}
+
+	public function testUpdateWithGroupedJoinAndWhereList(): void {
+		$db = $this->getDB();
+		$db->dryRun(static function() use ($db): void {
+			$affected = $db->update()
+				->table('a', 'test1')
+				->joinInner('b', 'test2', new AndExpr(
+					'a.id = b.id',
+					new OrExpr(new DBCondition('b.field1 = ?', 2), 'b.field1 = 4'),
+				))
+				->set('a.field1', 42)
+				->where(['a.field1 > 0', new DBCondition('a.id <= ?', 3)])
+				->run();
+
+			self::assertSame(1, $affected);
+			$values = $db->select()
+				->field('field1')
+				->from('test1')
+				->where('id <= ?', 4)
+				->orderBy('id')
+				->fetchValues();
+			self::assertEquals([1, 42, 3, 4], $values);
+		});
 	}
 
 	public function testWhere(): void {

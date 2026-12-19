@@ -124,6 +124,68 @@ $query = (new MySQL(new PDO(/* ... */)))
 
 You can also define validation rules to only match certain data in `$filter`.
 
+## Condition lists
+
+`joinInner()`, `joinLeft()` and `joinRight()` accept a list as their third argument. The same syntax works in `where()` and `having()`. Each list entry is a condition. The builder groups the entries with `AND` and keeps the order of the array.
+
+This query counts fallback tracking records for orders without a primary tracking row. The `REGEXP` checks belong in `ON` so orders without a match still appear with a count of zero. The example assumes that `vlog#` resolves to `vlog.`.
+
+```php
+use Kir\MySQL\Builder\Expr\DBCondition;
+
+$query = $db->select()
+	->field('so.order_id')
+	->field('COUNT(vtd.tracking_id)', 'matches_found')
+	->from('so', 'orders')
+	->joinLeft('opt', 'order_tracking', 'opt.order_id = so.order_id')
+	->joinLeft(
+		'vtd',
+		'vlog#tracking_data',
+		[
+			'opt.id IS NULL',
+			'vtd.ireference = so.order_id',
+			new DBCondition('vtd.carrier REGEXP ?', '\\S'),
+			new DBCondition('vtd.tracking_id REGEXP ?', '\\S'),
+		],
+	)
+	->where(['so.deleted_at IS NULL', new DBCondition('so.shop_id = ?', 7)])
+	->groupBy('so.order_id')
+	->having(['COUNT(opt.id) = 0', new DBCondition('COUNT(vtd.tracking_id) <= ?', 1)]);
+```
+
+```sql
+SELECT so.order_id, COUNT(vtd.tracking_id) AS `matches_found`
+FROM orders so
+LEFT JOIN order_tracking opt ON opt.order_id = so.order_id
+LEFT JOIN vlog.tracking_data vtd ON (opt.id IS NULL)
+	AND (vtd.ireference = so.order_id)
+	AND (vtd.carrier REGEXP '\\S')
+	AND (vtd.tracking_id REGEXP '\\S')
+WHERE (so.deleted_at IS NULL) AND (so.shop_id = 7)
+GROUP BY so.order_id
+HAVING (COUNT(opt.id) = 0) AND (COUNT(vtd.tracking_id) <= 1)
+```
+
+You can replace the second `joinLeft()` above with this equivalent call. Pass `OrExpr` directly for alternatives, or nest it inside `AndExpr` to keep the join key mandatory.
+
+```php
+use Kir\MySQL\Builder\Expr\AndExpr;
+use Kir\MySQL\Builder\Expr\DBCondition;
+
+$query->joinLeft('vtd', 'vlog#tracking_data', new AndExpr(
+	'opt.id IS NULL',
+	'vtd.ireference = so.order_id',
+	new DBCondition('vtd.carrier REGEXP ?', '\\S'),
+	new DBCondition('vtd.tracking_id REGEXP ?', '\\S'),
+));
+```
+
+- Use trusted SQL strings for column comparisons. For values, put each SQL fragment and its arguments together in a `DBCondition`. Passing extra arguments after a condition list raises `InvalidArgumentException`.
+- A field map such as `['so.shop_id' => 7, 'so.deleted_at' => null]` still produces equality and `ISNULL` checks. A string value in a field map is quoted as a value.
+- A bound array such as `new DBCondition('so.shop_id IN (?)', [7, 9])` supplies values for the placeholder. Include `IN (?)` in the SQL.
+- Empty lists and groups with no valid filters are omitted from `WHERE` and `HAVING`. An explicit JOIN condition that yields no expression raises `InvalidArgumentException`. To request an inner join without `ON`, omit the third argument.
+- The [update](update.md#join-and-where-conditions) and [delete](delete.md#join-and-where-conditions) builders support the same JOIN and WHERE syntax. Only SELECT supports `having()`.
+
 ## Grouped conditions
 
 Multiple calls to `where()` or `having()` are connected with `AND` by default. Use `OrExpr` and `AndExpr` when a condition needs an explicit grouped expression.
@@ -167,7 +229,7 @@ HAVING
 	((COUNT(*) > 10) OR (SUM(t.stock) IS NULL))
 ```
 
-Use `DBCondition` inside grouped expressions when the SQL fragment has placeholder arguments. Optional filters can be used in a group as well: if a `DBExprFilter` has no valid value, that part is skipped. If all parts of a group are skipped, the complete grouped condition is omitted.
+Use `DBCondition` inside grouped expressions when the SQL fragment has placeholder arguments. Optional filters can be used in a group as well: if a `DBExprFilter` has no valid value, that part is skipped. In WHERE and HAVING, a group is omitted when all parts are skipped.
 
 `AndExpr` can be used directly or nested inside `OrExpr`:
 
